@@ -680,12 +680,20 @@ def clean_text(raw) -> str:
     if not raw:
         return ""
     
-    # --- 1. Decode escape sequences ---
-    try:
-        raw = raw.encode("utf-8").decode("unicode_escape", errors="ignore")
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        # If encoding/decoding fails, use the original string
-        pass
+    # --- 1. Decode literal escape sequences (\n, \t, \uXXXX) ---
+    # Only the backslash sequences are decoded. Running the whole string
+    # through unicode_escape reinterprets its UTF-8 bytes as latin-1 and
+    # corrupts real non-ASCII text ("café" -> "cafÃ©", "µ" -> "Âµ").
+    def _unescape(match):
+        esc = match.group(1)
+        if esc.startswith("u"):
+            return chr(int(esc[1:], 16))
+        return {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}[esc]
+
+    raw = re.sub(r"\\(u[0-9a-fA-F]{4}|[ntr\\\"])", _unescape, raw)
+    if any(0xD800 <= ord(c) <= 0xDFFF for c in raw):
+        # Join \uXXXX surrogate pairs (e.g. emoji) into single characters.
+        raw = raw.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
     # --- 2. Convert HTML entities (like &amp;) ---
     text = html.unescape(raw)
