@@ -58,6 +58,14 @@ def _extract_expanded_queries_loose(text: str) -> list:
     return [q for q in out if q and str(q).strip()]
 
 
+def _coerce_expanded_queries(value) -> list:
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [str(q).strip() for q in value if q is not None and str(q).strip()]
+
+
 def _parse_expanded_queries(query_list) -> list:
     raw = query_list[0]
     if not isinstance(raw, str):
@@ -70,7 +78,7 @@ def _parse_expanded_queries(query_list) -> list:
             continue
         try:
             data = json.loads(candidate)
-            out = [q.strip() for q in data.get("expanded_queries", []) if q and str(q).strip()]
+            out = _coerce_expanded_queries(data.get("expanded_queries", [])) if isinstance(data, dict) else []
             if out:
                 return out
         except Exception:
@@ -81,7 +89,7 @@ def _parse_expanded_queries(query_list) -> list:
 
         data = json5.loads(stripped)
         if isinstance(data, dict):
-            out = [q.strip() for q in data.get("expanded_queries", []) if q and str(q).strip()]
+            out = _coerce_expanded_queries(data.get("expanded_queries", []))
             if out:
                 return out
     except Exception:
