@@ -1022,27 +1022,43 @@ def process_pdf_article(file_info, pdf_counter):
     file_name = file_info['filename']
     content_type = file_info['content_type']
 
-    if content_type not in ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']:
+    # Browsers do not always send the DOCX content type, so also accept
+    # Word uploads by extension.
+    is_docx = content_type != 'application/pdf' and (
+        content_type == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        or str(file_name).lower().endswith('.docx')
+    )
+    if content_type != 'application/pdf' and not is_docx:
         print(f"Skipping file {file_name}: unsupported content type {content_type}")
         return None
 
     pdf_text = ""
     metadata = {}
 
-    if content_type == 'application/pdf':
+    if content_type == 'application/pdf' and not is_docx:
         pdf_document = fitz.open(stream=file_data, filetype="pdf")
         for page in pdf_document:
             page_text = page.get_text()
             page_text = page_text.replace('\n', ' ')
             pdf_text += page_text + " "
-        metadata = pdf_document.metadata
-    elif content_type == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-        # TODO: Implement DOCX processing
-        metadata = {}
+        metadata = pdf_document.metadata or {}
+    else:
+        from docx_extract import extract_docx
+        try:
+            extracted = extract_docx(file_data)
+        except ValueError as exc:
+            print(f"Skipping file {file_name}: {exc}")
+            return None
+        pdf_text = extracted['text']
+        metadata = {'title': extracted['title'], 'author': extracted['author']}
+        if not pdf_text.strip():
+            print(f"Skipping file {file_name}: no text extracted from DOCX")
+            return None
 
-    title = metadata.get('title', f'Upload PDF {pdf_counter}')
-    if not title or title.strip() == '':
-        title = f'Upload PDF {pdf_counter}'
+    title = metadata.get('title') or ''
+    if not title.strip():
+        stem = str(file_name).rsplit('.', 1)[0].strip() if is_docx else ''
+        title = stem or f'Upload PDF {pdf_counter}'
 
     publication_type = get_article_type(pdf_text)
     abstract = generate_content_from_pdf(pdf_text, content_type="abstract")
