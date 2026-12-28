@@ -37,6 +37,10 @@ def _parse_sse_stream(response):
             event_type = line[6:].strip()
         elif line.startswith("data:"):
             data_lines.append(line[5:].strip())
+    # A stream that ends without a trailing blank line still carries its
+    # final event (often the end_output payload); do not drop it.
+    if data_lines:
+        yield event_type, "\n".join(data_lines)
 
 
 def load_eval_rows(csv_path: str) -> list[dict]:
