@@ -108,7 +108,7 @@ Custom-Nerd/Nerd-Engine is a modular, configuration-driven research assistant en
 - Evidence-based answers with citations
 - Multi-source collection per domain
 - Real-time progress via SSE
-- PDF upload (domain-dependent)
+- PDF upload (domain-dependent), plus HTML upload: saved web articles (`.html`/`.htm`) are text-extracted (scripts/nav dropped, headings/lists/tables kept, link targets preserved, title/author from page metadata) and go through the same typing/summarisation pipeline as PDFs
 - Prompt-managed LLM calls with retry/backoff
 - **Query Cleaning**: Advanced query preprocessing and refinement
 - **Similarity Search**: Find similar questions from chat history using TF-IDF and multiple similarity algorithms

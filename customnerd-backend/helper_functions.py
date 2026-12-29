@@ -1022,14 +1022,28 @@ def process_pdf_article(file_info, pdf_counter):
     file_name = file_info['filename']
     content_type = file_info['content_type']
 
-    if content_type not in ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']:
+    # Browsers do not always send the HTML content type, so also accept
+    # saved web articles by extension.
+    is_html = content_type not in ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'] and (
+        content_type in ['text/html', 'application/xhtml+xml']
+        or str(file_name).lower().endswith(('.html', '.htm'))
+    )
+    if content_type not in ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'] and not is_html:
         print(f"Skipping file {file_name}: unsupported content type {content_type}")
         return None
 
     pdf_text = ""
     metadata = {}
 
-    if content_type == 'application/pdf':
+    if is_html:
+        from html_extract import extract_html
+        extracted = extract_html(file_data)
+        pdf_text = extracted['text']
+        metadata = {'title': extracted['title'], 'author': extracted['author']}
+        if not pdf_text.strip():
+            print(f"Skipping file {file_name}: no text extracted from HTML")
+            return None
+    elif content_type == 'application/pdf':
         pdf_document = fitz.open(stream=file_data, filetype="pdf")
         for page in pdf_document:
             page_text = page.get_text()
@@ -1042,7 +1056,8 @@ def process_pdf_article(file_info, pdf_counter):
 
     title = metadata.get('title', f'Upload PDF {pdf_counter}')
     if not title or title.strip() == '':
-        title = f'Upload PDF {pdf_counter}'
+        stem = str(file_name).rsplit('.', 1)[0].strip() if is_html else ''
+        title = stem or f'Upload PDF {pdf_counter}'
 
     publication_type = get_article_type(pdf_text)
     abstract = generate_content_from_pdf(pdf_text, content_type="abstract")
