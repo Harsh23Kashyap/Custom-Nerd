@@ -2237,6 +2237,30 @@ async def test_api_key(provider: str, body: ApiKeyTestRequest):
     return {"ok": False, "message": f"Unknown provider '{provider}'."}
 
 
+@app.get("/history_stats")
+async def history_stats(top_sources: int = 10):
+    """Summary statistics over saved chat history.
+
+    Reads the same historical_answer.json as /history_recent: totals,
+    sessions, answers by month, duplicate questions, citation coverage
+    and the most-cited sources.
+    """
+    from history_stats import summarize_history
+
+    history_path = "historical_answer.json"
+    data = []
+    if os.path.exists(history_path) and os.path.getsize(history_path) > 0:
+        try:
+            with open(history_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, list):
+                data = [data]
+        except Exception:
+            data = []
+    return summarize_history(data, top_sources=max(0, min(top_sources, 50)))
+
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
