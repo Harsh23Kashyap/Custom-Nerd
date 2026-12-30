@@ -2237,8 +2237,31 @@ async def test_api_key(provider: str, body: ApiKeyTestRequest):
     return {"ok": False, "message": f"Unknown provider '{provider}'."}
 
 
+@app.get("/history_search")
+async def history_search(q: str, limit: int = 20, session_id: str = None,
+                         cited_only: bool = False, since: str = None, until: str = None):
+    """Keyword/phrase search over saved history with filters.
+
+    Exact terms (double quotes for a phrase) over question and answer,
+    ranked question-hits first, with session/date/cited-only filters.
+    Complements /history_recent and /similar_questions.
+    """
+    from history_search import search_history
+
+    history_path = "historical_answer.json"
+    data = []
+    if os.path.exists(history_path) and os.path.getsize(history_path) > 0:
+        try:
+            with open(history_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, list):
+                data = [data]
+        except Exception:
+            data = []
+    return search_history(data, q, limit=max(0, min(limit, 100)),
+                          session_id=session_id, cited_only=cited_only,
+                          since=since, until=until)
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
-   
-   
