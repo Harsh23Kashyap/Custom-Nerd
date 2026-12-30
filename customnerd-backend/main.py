@@ -2237,6 +2237,43 @@ async def test_api_key(provider: str, body: ApiKeyTestRequest):
     return {"ok": False, "message": f"Unknown provider '{provider}'."}
 
 
+@app.get("/export_history")
+async def export_history(format: str = "markdown", limit: int = 0):
+    """Download saved chat history as Markdown or CSV.
+
+    Reads the same historical_answer.json as /history_recent.
+    ``limit`` > 0 keeps only the most recent entries.
+    """
+    from history_export import history_to_csv, history_to_markdown
+
+    fmt = (format or "markdown").strip().lower()
+    if fmt not in ("markdown", "md", "csv"):
+        raise HTTPException(status_code=400, detail="format must be markdown or csv")
+    history_path = "historical_answer.json"
+    data = []
+    if os.path.exists(history_path) and os.path.getsize(history_path) > 0:
+        try:
+            with open(history_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, list):
+                data = [data]
+        except Exception:
+            data = []
+    if limit and limit > 0:
+        data = data[-limit:]
+    if fmt == "csv":
+        return Response(
+            content=history_to_csv(data),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="history.csv"'},
+        )
+    return Response(
+        content=history_to_markdown(data),
+        media_type="text/markdown",
+        headers={"Content-Disposition": 'attachment; filename="history.md"'},
+    )
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)
